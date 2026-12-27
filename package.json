@@ -1,0 +1,26 @@
+{
+  "name": "orvix-study-desk",
+  "version": "3.0.0",
+  "description": "Orvix Study Desk — Full-screen Clock, Timer, Stopwatch, and Study Slot Tracker",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder"
+  },
+  "author": "Orvix Technologies LTD",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.orvixplatform.studydesk",
+    "productName": "Orvix Study Desk",
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "assets/**/*"
+    ]
+  }
+}

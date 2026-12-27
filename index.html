@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Orvix Study Desk</title>
+  <style>
+    :root {
+      --bg: #07131e;
+      --panel: #0c1c2b;
+      --text: #f3f7fb;
+      --muted: #8fa3b8;
+      --accent: #ef3b2d;
+      --brand-blue: #2563ff;
+      --surface: rgba(255, 255, 255, 0.06);
+      --surface-hover: rgba(255, 255, 255, 0.12);
+      --border: rgba(255, 255, 255, 0.12);
+      --font-display: "Inter", "Segoe UI Variable", "Roboto", system-ui, sans-serif;
+    }
+
+    [data-theme="light"] {
+      --bg: #f4f7fb;
+      --panel: #ffffff;
+      --text: #0b1926;
+      --muted: #56687a;
+      --accent: #dc2626;
+      --brand-blue: #1d4ed8;
+      --surface: rgba(11, 25, 38, 0.05);
+      --surface-hover: rgba(11, 25, 38, 0.1);
+      --border: rgba(11, 25, 38, 0.12);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-display);
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    body.idle { cursor: none; }
+    body.idle .chrome { opacity: 0; pointer-events: none; }
+
+    /* Top progress bar */
+    .progress-track {
+      position: fixed; top: 0; left: 0; width: 100%; height: 4px; z-index: 120;
+      background: transparent;
+    }
+    .progress-fill {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, var(--brand-blue), var(--accent));
+      transition: width 0.2s linear;
+    }
+
+    /* Frameless Drag Strip + Header */
+    .topbar {
+      position: fixed; top: 4px; left: 0; right: 0;
+      height: 62px; padding: 0 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      -webkit-app-region: drag;
+      z-index: 60; transition: opacity 0.35s ease;
+    }
+
+    .no-drag, button, input, a { -webkit-app-region: no-drag; }
+
+    .brand-wrap {
+      display: flex; align-items: center; gap: 10px; text-decoration: none;
+    }
+    .brand-logo {
+      height: 28px; width: auto; object-fit: contain; display: block;
+    }
+    .brand-badge {
+      font-size: 0.72rem; font-weight: 700; letter-spacing: 0.14em;
+      text-transform: uppercase; color: var(--muted);
+      padding: 4px 8px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    /* Theme-aware AVIF logo switching */
+    html[data-theme="dark"] .logo-light { display: none; }
+    html[data-theme="light"] .logo-dark { display: none; }
+
+    .tabs {
+      display: flex; gap: 4px; padding: 4px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border);
+    }
+    .tab {
+      border: 0; background: transparent; color: var(--muted);
+      padding: 7px 16px; border-radius: 999px; font-weight: 600; font-size: 0.84rem; cursor: pointer;
+    }
+    .tab.active { background: var(--text); color: var(--bg); }
+
+    .actions { display: flex; align-items: center; gap: 6px; }
+    .btn {
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      padding: 7px 12px; border-radius: 9px; font-weight: 600; font-size: 0.8rem; cursor: pointer;
+    }
+    .btn:hover { background: var(--surface-hover); }
+    .btn.primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+    .btn.accent { background: var(--brand-blue); color: #fff; border-color: var(--brand-blue); }
+
+    .win-controls {
+      display: flex;
+      align-items: center;
+      height: 100%;
+      margin-left: 8px;
+      gap: 0;
+    }
+
+    .win-btn {
+      width: 44px;
+      height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      color: var(--text);
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .win-btn svg {
+      width: 12px;
+      height: 12px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.4;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .win-btn:hover {
+      background: var(--surface-hover);
+    }
+
+    .win-btn.close:hover {
+      background: #e81123;
+      color: #ffffff;
+    }
+
+    /* Center Stage */
+    .stage {
+      width: 100%; max-width: 95vw;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      transition: transform 0.9s ease;
+    }
+
+    .time-row {
+      display: inline-flex; align-items: baseline; justify-content: center;
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1, "lnum" 1;
+      font-weight: 700; letter-spacing: 0.015em; line-height: 1; white-space: nowrap;
+    }
+    .digits-main { font-size: clamp(3.6rem, 13.5vw, 12.2rem); }
+    .colon       { font-size: clamp(3.2rem, 12vw, 10.8rem); padding: 0 0.06em; opacity: 0.9; }
+    .digits-sec  { font-size: clamp(2.2rem, 7.5vw, 6.6rem); color: var(--accent); margin-left: 0.14em; }
+    .ampm        { font-size: clamp(1.1rem, 2.5vw, 2.1rem); color: var(--muted); margin-left: 0.35em; font-weight: 600; }
+
+    .date-line { margin-top: 20px; font-size: clamp(1rem, 2vw, 1.6rem); color: var(--muted); font-weight: 500; }
+
+    .pill {
+      margin-bottom: 16px; padding: 6px 14px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--muted); font-size: 0.84rem; font-weight: 600;
+    }
+
+    .controls {
+      margin-top: 30px; display: flex; flex-wrap: wrap; gap: 10px;
+      justify-content: center; align-items: center; transition: opacity 0.35s ease;
+    }
+    .input {
+      background: var(--surface); border: 1px solid var(--border); color: var(--text);
+      padding: 10px 14px; border-radius: 10px; font-size: 0.9rem; outline: none;
+    }
+    .input.topic { width: 230px; }
+    .input.mins  { width: 88px; text-align: center; }
+
+    /* History Drawer */
+    .drawer {
+      position: fixed; top: 0; right: 0; width: min(460px, 96vw); height: 100vh;
+      background: var(--panel); border-left: 1px solid var(--border);
+      padding: 24px; z-index: 110; display: flex; flex-direction: column; gap: 14px;
+      transform: translateX(100%); transition: transform 0.28s ease;
+    }
+    .drawer.open { transform: translateX(0); }
+    .drawer-head { display: flex; justify-content: space-between; align-items: center; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+    .stat small { color: var(--muted); display: block; font-size: 0.72rem; }
+    .stat strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+
+    .goal-row { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--muted); }
+    .goal-bar { flex: 1; height: 8px; border-radius: 999px; background: var(--surface); overflow: hidden; }
+    .goal-fill { height: 100%; width: 0%; background: var(--brand-blue); transition: width 0.25s ease; }
+
+    .subject-totals { display: flex; flex-wrap: wrap; gap: 6px; }
+    .subj-chip {
+      font-size: 0.76rem; padding: 4px 10px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border);
+    }
+
+    .list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+    .row {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem;
+    }
+    .row small { color: var(--muted); display: block; font-size: 0.74rem; }
+
+    .footer {
+      position: fixed; bottom: 14px; font-size: 0.76rem; color: var(--muted); transition: opacity 0.35s ease;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+
+  <header class="topbar chrome">
+    <a class="brand-wrap" href="https://orvixplatform.com/" target="_blank" rel="noreferrer" title="Visit Orvix Platform">
+      <img src="assets/logo-full-dark.avif" alt="Orvix" class="brand-logo logo-dark" />
+      <img src="assets/logo-full-light.avif" alt="Orvix" class="brand-logo logo-light" />
+      <span class="brand-badge">Study Desk</span>
+    </a>
+
+    <nav class="tabs">
+      <button class="tab active" data-mode="clock">Clock</button>
+      <button class="tab" data-mode="timer">Timer</button>
+      <button class="tab" data-mode="stopwatch">Stopwatch</button>
+    </nav>
+
+    <div class="actions">
+      <button class="btn accent" id="openHistory">History (<span id="logCount">0</span>)</button>
+      <button class="btn" id="toggleSound" title="Toggle Sound Cue">Sound: On</button>
+      <button class="btn" id="toggleFormat">24H</button>
+      <button class="btn" id="toggleTheme">Light</button>
+      <div class="win-controls">
+        <button class="win-btn" id="toggleFs" title="Toggle Fullscreen (F)">
+          <svg id="fsIcon" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" />
+          </svg>
+        </button>
+        <button class="win-btn" id="winMin" title="Minimize">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <line x1="3" y1="8" x2="13" y2="8" />
+          </svg>
+        </button>
+        <button class="win-btn" id="winMax" title="Maximize / Restore">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="3" y="3" width="10" height="10" />
+          </svg>
+        </button>
+        <button class="win-btn close" id="winClose" title="Close">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <line x1="3.5" y1="3.5" x2="12.5" y2="12.5" />
+            <line x1="12.5" y1="3.5" x2="3.5" y2="12.5" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <!-- CLOCK -->
+    <section id="view-clock">
+      <div class="time-row">
+        <span class="digits-main" id="clk-h">00</span>
+        <span class="colon">:</span>
+        <span class="digits-main" id="clk-m">00</span>
+        <span class="digits-sec" id="clk-s">00</span>
+        <span class="ampm" id="clk-ampm">PM</span>
+      </div>
+      <div class="date-line" id="clk-date"></div>
+    </section>
+
+    <!-- TIMER -->
+    <section id="view-timer" class="hidden">
+      <div class="pill" id="timer-phase">Pomodoro Focus · Cycle <span id="pom-cycle">1</span></div>
+      <div class="time-row">
+        <span class="digits-main" id="tmr-m">25</span>
+        <span class="colon">:</span>
+        <span class="digits-main" id="tmr-s">00</span>
+      </div>
+      <div class="controls chrome">
+        <input class="input topic" id="tmr-topic" type="text" placeholder="Focus topic (optional)" />
+        <button class="btn primary" id="tmr-start">Start</button>
+        <button class="btn" id="tmr-reset">Reset</button>
+        <button class="btn tmr-preset" data-min="25" data-phase="Focus">25m</button>
+        <button class="btn tmr-preset" data-min="50" data-phase="Deep Work">50m</button>
+        <button class="btn tmr-preset" data-min="5" data-phase="Short Break">5m Break</button>
+        <input class="input mins" id="tmr-custom" type="number" min="1" max="300" placeholder="Min" />
+        <button class="btn" id="tmr-set">Set</button>
+      </div>
+    </section>
+
+    <!-- STOPWATCH -->
+    <section id="view-stopwatch" class="hidden">
+      <div class="pill" id="sw-slot-label">Slot ready · Press Start</div>
+      <div class="time-row">
+        <span class="digits-main" id="sw-hm">00:00</span>
+        <span class="colon">:</span>
+        <span class="digits-main" id="sw-s">00</span>
+        <span class="digits-sec" id="sw-ms">.0</span>
+      </div>
+      <div class="controls chrome">
+        <input class="input topic" id="sw-topic" type="text" list="topicSuggestions" placeholder="Subject / Topic (e.g. DSA)" />
+        <datalist id="topicSuggestions"></datalist>
+        <button class="btn primary" id="sw-start">Start</button>
+        <button class="btn accent" id="sw-mark">Mark Slot & Save</button>
+        <button class="btn" id="sw-reset">Reset</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- STUDY HISTORY DRAWER -->
+  <aside class="drawer" id="historyDrawer">
+    <div class="drawer-head">
+      <h3>Study History</h3>
+      <button class="btn" id="closeHistory">Close</button>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat"><small>Today</small><strong id="statToday">0m</strong></div>
+      <div class="stat"><small>All Time</small><strong id="statAll">0m</strong></div>
+      <div class="stat"><small>Slots</small><strong id="statCount">0</strong></div>
+    </div>
+
+    <div class="goal-row">
+      <span>Goal:</span>
+      <input class="input mins" id="goalMin" type="number" min="15" max="900" value="180" style="padding:5px 8px;width:68px;" />
+      <span>m</span>
+      <div class="goal-bar"><div class="goal-fill" id="goalFill"></div></div>
+      <span id="goalPct">0%</span>
+    </div>
+
+    <div class="subject-totals" id="subjectTotals"></div>
+
+    <div class="controls" style="margin-top:0; justify-content:flex-start;">
+      <button class="btn" id="exportCsv">Export CSV</button>
+      <button class="btn" id="clearHistory">Clear All</button>
+    </div>
+
+    <div class="list" id="historyList"></div>
+  </aside>
+
+  <footer class="footer chrome">
+    F Fullscreen &middot; T Theme &middot; H 12/24h &middot; S Seconds &middot; Space Start/Pause &middot; M Mark Slot
+  </footer>
+
+  <script>
+    const LOG_KEY = 'orvix_study_logs_v3';
+    const GOAL_KEY = 'orvix_study_goal_min_v3';
+    let mode = 'clock', is24h = false, showSec = true, soundOn = true, idleTimer;
+
+    const progressFill = document.getElementById('progressFill');
+    const stage = document.getElementById('stage');
+
+    // Window controls
+    document.getElementById('winMin')?.addEventListener('click', () => window.orvixDesktop?.minimize());
+    document.getElementById('winMax')?.addEventListener('click', () => window.orvixDesktop?.toggleMaximize());
+    document.getElementById('winClose')?.addEventListener('click', () => window.orvixDesktop?.close());
+
+    // Sound chime
+    function chime() {
+      if (!soundOn) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(660, ctx.currentTime);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => { osc.stop(); ctx.close(); }, 450);
+      } catch {}
+    }
+
+    // Tabs
+    document.querySelectorAll('.tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        mode = btn.dataset.mode;
+        document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t === btn));
+        ['clock', 'timer', 'stopwatch'].forEach(k => {
+          document.getElementById(`view-${k}`).classList.toggle('hidden', k !== mode);
+        });
+      });
+    });
+
+    // Theme / Sound / Format / Fullscreen
+    const toggleThemeBtn = document.getElementById('toggleTheme');
+    toggleThemeBtn.addEventListener('click', () => {
+      const dark = document.documentElement.dataset.theme === 'dark';
+      document.documentElement.dataset.theme = dark ? 'light' : 'dark';
+      toggleThemeBtn.textContent = dark ? 'Dark' : 'Light';
+    });
+
+    const toggleSoundBtn = document.getElementById('toggleSound');
+    toggleSoundBtn.addEventListener('click', () => {
+      soundOn = !soundOn;
+      toggleSoundBtn.textContent = soundOn ? 'Sound: On' : 'Sound: Off';
+    });
+
+    const toggleFormatBtn = document.getElementById('toggleFormat');
+    toggleFormatBtn.addEventListener('click', () => {
+      is24h = !is24h;
+      toggleFormatBtn.textContent = is24h ? '12H' : '24H';
+      updateClock();
+    });
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      else document.exitFullscreen().catch(() => {});
+    }
+    document.getElementById('toggleFs').addEventListener('click', toggleFullscreen);
+    document.addEventListener('fullscreenchange', () => {
+      const icon = document.getElementById('fsIcon');
+      if (!icon) return;
+      icon.innerHTML = document.fullscreenElement
+        ? '<path d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4" />'
+        : '<path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" />';
+    });
+
+    // Auto-hide UI
+    function bumpIdle() {
+      document.body.classList.remove('idle');
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => document.body.classList.add('idle'), 3500);
+    }
+    ['mousemove', 'keydown', 'click'].forEach(e => document.addEventListener(e, bumpIdle));
+    bumpIdle();
+
+    // Clock
+    function updateClock() {
+      const now = new Date();
+      let h = now.getHours();
+      const m = String(now.getMinutes()).padStart(2, '0');
+      const s = String(now.getSeconds()).padStart(2, '0');
+      let ampm = '';
+      if (!is24h) { ampm = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; }
+      document.getElementById('clk-h').textContent = String(h).padStart(2, '0');
+      document.getElementById('clk-m').textContent = m;
+      const sEl = document.getElementById('clk-s');
+      sEl.textContent = s;
+      sEl.classList.toggle('hidden', !showSec);
+      document.getElementById('clk-ampm').textContent = ampm;
+      document.getElementById('clk-date').textContent = now.toLocaleDateString('en-US', {
+        weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+      });
+      if (mode === 'clock') {
+        progressFill.style.width = `${((now.getSeconds() + now.getMilliseconds() / 1000) / 60) * 100}%`;
+      }
+    }
+    setInterval(updateClock, 200);
+    updateClock();
+
+    // Burn-in shift
+    setInterval(() => {
+      const x = Math.floor(Math.random() * 9) - 4;
+      const y = Math.floor(Math.random() * 9) - 4;
+      stage.style.transform = `translate(${x}px, ${y}px)`;
+    }, 60000);
+
+    // Timer + Pomodoro auto-cycle
+    let tmrTotal = 25 * 60, tmrLeft = tmrTotal, tmrId = null, pomCycle = 1, isBreak = false;
+
+    function renderTimer() {
+      document.getElementById('tmr-m').textContent = String(Math.floor(tmrLeft / 60)).padStart(2, '0');
+      document.getElementById('tmr-s').textContent = String(tmrLeft % 60).padStart(2, '0');
+      document.getElementById('pom-cycle').textContent = pomCycle;
+      if (mode === 'timer') progressFill.style.width = `${((tmrTotal - tmrLeft) / tmrTotal) * 100}%`;
+    }
+
+    function appendLog(topic, durationSec, slotLabel, source) {
+      const logs = loadLogs();
+      const now = new Date();
+      logs.unshift({
+        id: Date.now() + Math.random(),
+        date: now.toISOString().slice(0, 10),
+        slot: slotLabel,
+        topic: topic || 'General Study',
+        durationSec,
+        source
+      });
+      saveLogs(logs);
+    }
+
+    function toggleTimer() {
+      const btn = document.getElementById('tmr-start');
+      if (tmrId) { clearInterval(tmrId); tmrId = null; btn.textContent = 'Start'; return; }
+      if (tmrLeft <= 0) tmrLeft = tmrTotal;
+      btn.textContent = 'Pause';
+      tmrId = setInterval(() => {
+        if (tmrLeft > 0) { tmrLeft--; renderTimer(); }
+        else {
+          clearInterval(tmrId); tmrId = null; btn.textContent = 'Start'; chime();
+          if (!isBreak) {
+            const topic = document.getElementById('tmr-topic').value.trim() || 'Pomodoro Focus';
+            appendLog(topic, tmrTotal, 'Timer Block', 'Timer');
+            isBreak = true; tmrTotal = tmrLeft = 5 * 60;
+            document.getElementById('timer-phase').innerHTML = `Short Break · Cycle <span id="pom-cycle">${pomCycle}</span>`;
+          } else {
+            pomCycle++; isBreak = false; tmrTotal = tmrLeft = 25 * 60;
+            document.getElementById('timer-phase').innerHTML = `Pomodoro Focus · Cycle <span id="pom-cycle">${pomCycle}</span>`;
+          }
+          renderTimer();
+        }
+      }, 1000);
+    }
+
+    document.getElementById('tmr-start').addEventListener('click', toggleTimer);
+    document.getElementById('tmr-reset').addEventListener('click', () => {
+      clearInterval(tmrId); tmrId = null; tmrLeft = tmrTotal;
+      document.getElementById('tmr-start').textContent = 'Start'; renderTimer();
+    });
+    document.querySelectorAll('.tmr-preset').forEach(b => b.addEventListener('click', () => {
+      clearInterval(tmrId); tmrId = null;
+      const min = parseInt(b.dataset.min, 10);
+      isBreak = b.dataset.phase.includes('Break');
+      tmrTotal = tmrLeft = min * 60;
+      document.getElementById('timer-phase').innerHTML = `${b.dataset.phase} · Cycle <span id="pom-cycle">${pomCycle}</span>`;
+      document.getElementById('tmr-start').textContent = 'Start'; renderTimer();
+    }));
+    document.getElementById('tmr-set').addEventListener('click', () => {
+      const v = parseInt(document.getElementById('tmr-custom').value, 10);
+      if (v > 0) {
+        clearInterval(tmrId); tmrId = null; isBreak = false; tmrTotal = tmrLeft = v * 60;
+        document.getElementById('tmr-start').textContent = 'Start'; renderTimer();
+      }
+    });
+    renderTimer();
+
+    // Stopwatch + Slot Marker + History
+    let swRunning = false, swElapsed = 0, swStart = 0, swSlotStart = null, swId = null;
+    const fmtShort = d => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+    function renderStopwatch() {
+      const ms = swRunning ? swElapsed + (Date.now() - swStart) : swElapsed;
+      const tenths = Math.floor((ms % 1000) / 100);
+      const sec = Math.floor(ms / 1000);
+      const hrs = Math.floor(sec / 3600);
+      const mins = Math.floor((sec % 3600) / 60);
+      document.getElementById('sw-hm').textContent = `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+      document.getElementById('sw-s').textContent = String(sec % 60).padStart(2, '0');
+      document.getElementById('sw-ms').textContent = `.${tenths}`;
+      if (mode === 'stopwatch') progressFill.style.width = `${((sec % 60) / 60) * 100}%`;
+    }
+
+    function toggleStopwatch() {
+      const btn = document.getElementById('sw-start');
+      if (swRunning) {
+        swElapsed += Date.now() - swStart; swRunning = false; clearInterval(swId); btn.textContent = 'Start';
+      } else {
+        if (!swSlotStart) swSlotStart = new Date();
+        swStart = Date.now(); swRunning = true;
+        document.getElementById('sw-slot-label').textContent = `Active slot from ${fmtShort(swSlotStart)}`;
+        swId = setInterval(renderStopwatch, 100); btn.textContent = 'Pause';
+      }
+    }
+
+    function loadLogs() {
+      try { return JSON.parse(localStorage.getItem(LOG_KEY) || '[]'); } catch { return []; }
+    }
+    function saveLogs(logs) {
+      localStorage.setItem(LOG_KEY, JSON.stringify(logs));
+      renderHistory();
+    }
+
+    function markSlot() {
+      const ms = swRunning ? swElapsed + (Date.now() - swStart) : swElapsed;
+      if (ms < 1000) return;
+      const end = new Date();
+      const start = swSlotStart || new Date(end.getTime() - ms);
+      const topic = document.getElementById('sw-topic').value.trim() || 'General Study';
+      appendLog(topic, Math.round(ms / 1000), `${fmtShort(start)} – ${fmtShort(end)}`, 'Stopwatch');
+      clearInterval(swId); swRunning = false; swElapsed = 0; swSlotStart = null;
+      document.getElementById('sw-start').textContent = 'Start';
+      document.getElementById('sw-slot-label').textContent = 'Slot saved · Ready for next block';
+      renderStopwatch();
+    }
+
+    function renderHistory() {
+      const logs = loadLogs();
+      const today = new Date().toISOString().slice(0, 10);
+      const todayLogs = logs.filter(l => l.date === today);
+      const todaySec = todayLogs.reduce((a, b) => a + b.durationSec, 0);
+      const allSec = logs.reduce((a, b) => a + b.durationSec, 0);
+
+      document.getElementById('logCount').textContent = logs.length;
+      document.getElementById('statToday').textContent = `${Math.floor(todaySec / 60)}m`;
+      document.getElementById('statAll').textContent = `${Math.floor(allSec / 60)}m`;
+      document.getElementById('statCount').textContent = logs.length;
+
+      // Daily goal bar
+      const goalMin = Math.max(15, parseInt(document.getElementById('goalMin').value || localStorage.getItem(GOAL_KEY) || '180', 10));
+      const pct = Math.min(100, Math.round((todaySec / 60 / goalMin) * 100));
+      document.getElementById('goalFill').style.width = `${pct}%`;
+      document.getElementById('goalPct').textContent = `${pct}%`;
+
+      // Per-subject today totals + datalist suggestions
+      const bySubj = {};
+      const allTopics = new Set();
+      logs.forEach(l => allTopics.add(l.topic));
+      todayLogs.forEach(l => { bySubj[l.topic] = (bySubj[l.topic] || 0) + l.durationSec; });
+
+      document.getElementById('topicSuggestions').innerHTML =
+        [...allTopics].map(t => `<option value="${t.replace(/"/g, '&quot;')}"></option>`).join('');
+
+      const chips = Object.entries(bySubj).map(
+        ([k, v]) => `<span class="subj-chip">${k}: ${Math.floor(v / 60)}m</span>`
+      );
+      document.getElementById('subjectTotals').innerHTML = chips.join('') || '<small style="color:var(--muted)">No subject totals today yet.</small>';
+
+      document.getElementById('historyList').innerHTML = logs.length
+        ? logs.map(l => `
+          <div class="row">
+            <div>
+              <strong>${l.topic}</strong>
+              <small>${l.date} &middot; ${l.slot} &middot; ${l.source}</small>
+            </div>
+            <strong>${Math.floor(l.durationSec / 60)}m ${l.durationSec % 60}s</strong>
+          </div>
+        `).join('')
+        : '<small style="color:var(--muted)">No study slots recorded yet.</small>';
+    }
+
+    document.getElementById('goalMin').addEventListener('change', e => {
+      localStorage.setItem(GOAL_KEY, e.target.value);
+      renderHistory();
+    });
+
+    document.getElementById('sw-start').addEventListener('click', toggleStopwatch);
+    document.getElementById('sw-mark').addEventListener('click', markSlot);
+    document.getElementById('sw-reset').addEventListener('click', () => {
+      clearInterval(swId); swRunning = false; swElapsed = 0; swSlotStart = null;
+      document.getElementById('sw-start').textContent = 'Start';
+      document.getElementById('sw-slot-label').textContent = 'Slot ready · Press Start';
+      renderStopwatch();
+    });
+
+    const drawer = document.getElementById('historyDrawer');
+    document.getElementById('openHistory').addEventListener('click', () => drawer.classList.add('open'));
+    document.getElementById('closeHistory').addEventListener('click', () => drawer.classList.remove('open'));
+    document.getElementById('clearHistory').addEventListener('click', () => saveLogs([]));
+    document.getElementById('exportCsv').addEventListener('click', () => {
+      const logs = loadLogs();
+      const csv = ['Date,Slot,Topic,Source,DurationSeconds', ...logs.map(l => `${l.date},"${l.slot}","${l.topic}",${l.source},${l.durationSec}`)].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'orvix-study-history.csv';
+      a.click();
+    });
+
+    document.addEventListener('keydown', e => {
+      if (e.target.tagName === 'INPUT') return;
+      const k = e.key.toLowerCase();
+      if (k === 'f') toggleFullscreen();
+      if (k === 't') toggleThemeBtn.click();
+      if (k === 'h') toggleFormatBtn.click();
+      if (k === 's') { showSec = !showSec; updateClock(); }
+      if (k === 'm' && mode === 'stopwatch') markSlot();
+      if (k === ' ') {
+        e.preventDefault();
+        if (mode === 'timer') toggleTimer();
+        if (mode === 'stopwatch') toggleStopwatch();
+      }
+    });
+
+    const savedGoal = localStorage.getItem(GOAL_KEY);
+    if (savedGoal) document.getElementById('goalMin').value = savedGoal;
+    renderHistory();
+  </script>
+</body>
+</html>
